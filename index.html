@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magnet Finder Pro</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Inter,system-ui;
+  background:
+  radial-gradient(circle at 20% 20%, #1d4ed8, transparent 40%),
+  radial-gradient(circle at 80% 0%, #9333ea, transparent 40%),
+  #0b1020;
+  color:white;
+}
+
+/* header */
+.header{
+  padding:22px;
+  text-align:center;
+}
+.logo{
+  font-size:26px;
+  font-weight:700;
+}
+.sub{
+  font-size:13px;
+  opacity:.7;
+}
+
+/* search */
+.search{
+  margin:10px 15px 20px;
+  display:flex;
+  gap:10px;
+}
+.search input{
+  flex:1;
+  padding:15px;
+  border-radius:14px;
+  border:none;
+  font-size:16px;
+  background:#0f172a;
+  color:white;
+}
+.search button{
+  padding:15px 18px;
+  border-radius:14px;
+  border:none;
+  font-weight:700;
+  background:linear-gradient(45deg,#22c55e,#16a34a);
+  color:white;
+  cursor:pointer;
+}
+
+/* info bar */
+.topbar{
+  margin:0 15px 10px;
+  font-size:13px;
+  opacity:.8;
+}
+
+/* card */
+.card{
+  margin:12px 15px;
+  padding:16px;
+  border-radius:16px;
+  background:rgba(17,24,39,.75);
+  backdrop-filter: blur(10px);
+  box-shadow:0 10px 25px rgba(0,0,0,.35);
+  animation:fade .25s ease;
+}
+@keyframes fade{
+  from{opacity:0;transform:translateY(5px)}
+  to{opacity:1}
+}
+
+.best{
+  border:2px solid gold;
+}
+
+.title{
+  font-weight:600;
+  margin-bottom:10px;
+}
+
+/* badges */
+.badges{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  font-size:12px;
+  margin-bottom:12px;
+}
+.badge{
+  padding:6px 10px;
+  border-radius:10px;
+}
+.seed{background:#16a34a}
+.leech{background:#dc2626}
+.size{background:#2563eb}
+
+/* actions */
+.actions{
+  display:flex;
+  gap:10px;
+}
+.copy,.open{
+  flex:1;
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  font-weight:600;
+  cursor:pointer;
+}
+.copy{background:#3b82f6;color:white}
+.open{background:#f59e0b;color:black}
+
+/* states */
+.center{
+  text-align:center;
+  padding:25px;
+  opacity:.7;
+}
+
+/* toast */
+.toast{
+  position:fixed;
+  bottom:20px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#22c55e;
+  padding:12px 20px;
+  border-radius:12px;
+  display:none;
+  font-weight:600;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <div class="logo">🧲 Magnet Finder Pro</div>
+  <div class="sub">Fast • Clean • Powerful</div>
+</div>
+
+<div class="search">
+  <input id="q" placeholder="Search anime, movies, packs...">
+  <button onclick="search()">Search</button>
+</div>
+
+<div id="topbar" class="topbar"></div>
+<div id="loading" class="center"></div>
+<div id="results"></div>
+
+<div id="toast" class="toast">Copied</div>
+
+<script>
+const results = document.getElementById("results");
+const loading = document.getElementById("loading");
+const topbar = document.getElementById("topbar");
+const toast = document.getElementById("toast");
+
+function showToast(msg="Copied to clipboard"){
+  toast.innerText=msg;
+  toast.style.display="block";
+  setTimeout(()=>toast.style.display="none",1500);
+}
+
+async function search(){
+  const q = document.getElementById("q").value.trim();
+  if(!q) return;
+
+  results.innerHTML="";
+  topbar.innerHTML="";
+  loading.innerHTML="⏳ Searching best torrents...";
+
+  try{
+    const api = "https://api-index.indevs.in/api/v1/all/search?query="
+      + encodeURIComponent(q) + "&limit=50";
+
+    const res = await fetch(api,{headers:{ "User-Agent":"Mozilla/5.0"}});
+    const data = await res.json();
+
+    loading.innerHTML="";
+
+    const items = (data || []).filter(x=>x.magnet);
+
+    if(items.length===0){
+      loading.innerHTML="No results found.";
+      return;
+    }
+
+    // sort by seeders (highest first)
+    items.sort((a,b)=>(+b.seeders||0)-(+a.seeders||0));
+
+    topbar.innerHTML=`Found ${items.length} results • Sorted by seeds`;
+
+    items.forEach((item,i)=>{
+      const div=document.createElement("div");
+      div.className="card";
+      if(i===0) div.classList.add("best");
+
+      div.innerHTML=`
+        <div class="title">${i===0?"👑 ":""}${item.name}</div>
+
+        <div class="badges">
+          <div class="badge size">💾 ${item.size}</div>
+          <div class="badge seed">🌱 ${item.seeders}</div>
+          <div class="badge leech">🩸 ${item.leechers}</div>
+        </div>
+
+        <div class="actions">
+          <button class="copy">📋 Copy</button>
+          <button class="open">🚀 Open</button>
+        </div>
+      `;
+
+      div.querySelector(".copy").onclick=()=>{
+        navigator.clipboard.writeText(item.magnet);
+        showToast();
+      };
+
+      div.querySelector(".open").onclick=()=>{
+        window.location.href=item.magnet;
+      };
+
+      results.appendChild(div);
+    });
+
+  }catch(e){
+    loading.innerHTML=`❌ API blocked or failed
+      <br><br><button onclick="search()">Retry</button>`;
+  }
+}
+
+// enter key
+document.getElementById("q").addEventListener("keypress",e=>{
+  if(e.key==="Enter") search();
+});
+</script>
+
+</body>
+</html>
